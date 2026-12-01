@@ -3,19 +3,19 @@ let items = JSON.parse(localStorage.getItem('p51_items') || 'null') || INITIAL_C
 let history = JSON.parse(localStorage.getItem('p51_history') || '[]');
 let editingCode=null, movingCode=null, movingType='in', currentView='stock';
 const $=id=>document.getElementById(id);
-let cloudUser=null, cloudReady=false, cloudTimer=null, applyingCloud=false, cloudUnsubscribe=null, lastCloudJson='';
+let cloudUser=null, cloudReady=false, cloudTimer=null, applyingCloud=false, cloudUnsubscribe=null, lastCloudJson='', cloudDirty=false, cloudSaveInFlight=false, localChangeVersion=0;
 function persist(){
  localStorage.setItem('p51_items',JSON.stringify(items));
  localStorage.setItem('p51_history',JSON.stringify(history));
  hasLocalData = true;
- if(cloudUser && cloudReady && !applyingCloud) scheduleCloudSave();
+ if(cloudUser && cloudReady && !applyingCloud){cloudDirty=true;localChangeVersion++;scheduleCloudSave();}
 }
 function cloudStatus(s){const el=$('cloudStatus');if(el)el.textContent=s}
 function startCloudListener(user){
  if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null}
  const ref=firebase.firestore().collection('users').doc(user.uid);
  cloudUnsubscribe=ref.onSnapshot({includeMetadataChanges:true},snap=>{
-  if(!cloudReady || !snap.exists || snap.metadata.hasPendingWrites)return;
+  if(!cloudReady || !snap.exists || snap.metadata.hasPendingWrites || cloudDirty)return;
   const cloud=snap.data()||{};
   if(!Array.isArray(cloud.items)||!Array.isArray(cloud.history))return;
   const incoming=JSON.stringify({items:cloud.items,history:cloud.history});
@@ -31,13 +31,22 @@ function scheduleCloudSave(){
  clearTimeout(cloudTimer);
  cloudTimer=setTimeout(async()=>{
   if(!cloudUser||!cloudReady)return;
+  if(cloudSaveInFlight){scheduleCloudSave();return}
+  cloudSaveInFlight=true;
+  const saveVersion=localChangeVersion;
+  const payload={items:JSON.parse(JSON.stringify(items)),history:JSON.parse(JSON.stringify(history))};
   try{
    await firebase.firestore().collection('users').doc(cloudUser.uid).set({
-    items,history,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    ...payload,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
    });
-   lastCloudJson=JSON.stringify({items,history});
+   lastCloudJson=JSON.stringify(payload);
+   if(localChangeVersion===saveVersion)cloudDirty=false;
    cloudStatus('✓ المزامنة مفعلة — '+(cloudUser.email||''));
   }catch(e){console.error(e);cloudStatus('تعذر الحفظ السحابي — البيانات المحلية محفوظة')}
+  finally{
+   cloudSaveInFlight=false;
+   if(cloudDirty)scheduleCloudSave();
+  }
  },900);
 }
 async function startGoogleLogin(){
@@ -47,7 +56,7 @@ async function startGoogleLogin(){
  }catch(e){console.error(e);toast('تعذر تسجيل الدخول: '+(e.code||e.message))}
 }
 async function handleCloudLogin(user){
- cloudUser=user;cloudReady=false;
+ cloudUser=user;cloudReady=false;cloudDirty=false;localChangeVersion=0;
  $('loginBtn').textContent='تسجيل الخروج';
  cloudStatus('جاري فحص المخزون السحابي...');
  try{
