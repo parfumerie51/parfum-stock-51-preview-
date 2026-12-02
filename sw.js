@@ -1,5 +1,5 @@
 
-const CACHE = 'parfum-stock-51-v6';
+const CACHE = 'parfum-stock-51-v7';
 const FILES = ['./', './index.html', './catalogue.js', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
