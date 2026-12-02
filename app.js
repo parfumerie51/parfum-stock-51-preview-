@@ -122,7 +122,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function unitOf(x){return x.unit||'ml'}
 function low(x){return x.threshold!==null&&x.threshold!==''&&Number(x.quantity)<=Number(x.threshold)}
 function render(){
- $('total').textContent=items.length;$('stock').textContent=items.filter(x=>unitOf(x)==='ml').reduce((a,x)=>a+Number(x.quantity||0),0).toLocaleString('fr-FR')+' ml';$('lowCount').textContent=items.filter(low).length;
+ $('total').textContent=items.length;$('stock').textContent=items.reduce((a,x)=>a+(unitOf(x)==='ml'?Number(x.quantity||0):unitOf(x)==='L'?Number(x.quantity||0)*1000:0),0).toLocaleString('fr-FR')+' ml';$('lowCount').textContent=items.filter(low).length;
  let q=$('search').value.trim().toLowerCase(),cat=$('category').value,sort=$('sort').value;
  let arr=items.filter(x=>(cat==='الكل'||x.category===cat)&&(!q||x.code.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)));
  arr.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):sort==='quantity'?b.quantity-a.quantity:a.code.localeCompare(b.code));
